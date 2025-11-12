@@ -1,11 +1,17 @@
 import { GoogleGenAI, Type } from "@google/genai";
 import type { FormattedSong, AccuracyReport, Source } from '../types';
 
-if (!process.env.API_KEY) {
-  throw new Error("API_KEY environment variable not set");
+const API_KEY =
+  import.meta.env.VITE_GEMINI_API_KEY ||
+  process.env.VITE_GEMINI_API_KEY ||
+  process.env.GEMINI_API_KEY ||
+  process.env.API_KEY;
+
+if (!API_KEY) {
+  throw new Error("API key not set. Please check your Vercel environment variables.");
 }
 
-const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+const ai = new GoogleGenAI({ apiKey: API_KEY });
 
 const songSchema = {
   type: Type.OBJECT,
