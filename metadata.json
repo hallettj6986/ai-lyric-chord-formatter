@@ -1,0 +1,5 @@
+{
+  "name": "AI Lyric & Chord Formatter",
+  "description": "An application that takes raw, unformatted song lyrics and chords, and uses AI to generate a beautiful, easy-to-read, landscape-oriented song sheet ready for printing or performance.",
+  "requestFramePermissions": []
+}
