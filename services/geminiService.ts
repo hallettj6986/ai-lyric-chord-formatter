@@ -17,8 +17,14 @@ const ai = new GoogleGenAI({ apiKey: API_KEY });
 const songSchema = {
   type: Type.OBJECT,
   properties: {
-    title: { type: Type.STRING, description: "The title of the song. If not found, guess based on lyrics." },
-    artist: { type: Type.STRING, description: "The artist of the song. If not found, leave as 'Unknown Artist'." },
+    title: {
+      type: Type.STRING,
+      description: "The title of the song. If not found, guess based on lyrics.",
+    },
+    artist: {
+      type: Type.STRING,
+      description: "The artist of the song. If not found, leave as 'Unknown Artist'.",
+    },
     sections: {
       type: Type.ARRAY,
       description: "An array of song sections like Verse, Chorus, etc.",
@@ -27,7 +33,8 @@ const songSchema = {
         properties: {
           type: {
             type: Type.STRING,
-            description: "The name of the section, taken directly from headers in the source text (e.g., 'Verse 1', 'Guitar Solo'). If no header is present, infer it logically (e.g., 'Verse 1', 'Chorus').",
+            description:
+              "The name of the section, taken directly from headers in the source text (e.g., 'Verse 1', 'Guitar Solo'). If no header is present, infer it logically (e.g., 'Verse 1', 'Chorus').",
           },
           lines: {
             type: Type.ARRAY,
@@ -35,8 +42,15 @@ const songSchema = {
             items: {
               type: Type.OBJECT,
               properties: {
-                chords: { type: Type.STRING, description: "A single line of chords, space-aligned to the lyrics below. Can be empty." },
-                lyrics: { type: Type.STRING, description: "A single line of lyrics." },
+                chords: {
+                  type: Type.STRING,
+                  description:
+                    "A single line of chords, space-aligned to the lyrics below. Can be empty.",
+                },
+                lyrics: {
+                  type: Type.STRING,
+                  description: "A single line of lyrics.",
+                },
               },
               required: ["chords", "lyrics"],
             },
@@ -88,6 +102,7 @@ export async function findSongLyrics(title: string, artist: string): Promise<For
     contents: prompt,
     config: {
       tools: [{ googleSearch: {} }],
+      // responseMimeType and responseSchema removed to comply with tool usage rules
     },
   });
 
@@ -212,7 +227,7 @@ export async function verifySongAccuracy(song: FormattedSong): Promise<AccuracyR
       3. Each section object MUST have a "type" property (string, e.g., "Verse 1") and a "lines" property (an array).
       4. Each element in the "lines" array MUST be an object with two string properties: "chords" and "lyrics".
       5. The "chords" string MUST be perfectly space-aligned with the "lyrics" string.
-
+      
       EXAMPLE of a "correctedSong" object:
       "correctedSong": {
         "title": "Yesterday",
@@ -251,6 +266,7 @@ export async function verifySongAccuracy(song: FormattedSong): Promise<AccuracyR
     const jsonText = response.text.trim().replace(/```json\n?|\n?```/g, '');
     try {
         const report = JSON.parse(jsonText);
+        // Add sources from grounding chunks if they exist
         const groundingChunks = response.candidates?.[0]?.groundingMetadata?.groundingChunks;
         if (groundingChunks) {
             const webSources: Source[] = groundingChunks
@@ -260,6 +276,7 @@ export async function verifySongAccuracy(song: FormattedSong): Promise<AccuracyR
                     title: chunk.web!.title!,
                 }));
             report.sources = [...(report.sources || []), ...webSources];
+            // De-duplicate sources
             report.sources = Array.from(new Map(report.sources.map((item: Source) => [item['uri'], item])).values());
         }
         return report as AccuracyReport;
@@ -291,11 +308,12 @@ export async function suggestStrummingPatterns(song: FormattedSong): Promise<{[s
     try {
         const jsonText = response.text.trim().replace(/```json\n?|\n?```/g, '');
         const patterns = JSON.parse(jsonText);
-
+        
+        // Normalize patterns so "Verse 1", "Verse 2" both get "Verse" pattern
         const normalizedPatterns: {[sectionType: string]: string} = {};
         const basePatterns: {[baseType: string]: string} = {};
         Object.keys(patterns).forEach(key => {
-            const baseType = key.replace(/\s*\d+\s*$/, '').trim();
+            const baseType = key.replace(/\s*\d+\s*$/, '').trim(); // "Verse 1" -> "Verse"
             basePatterns[baseType] = patterns[key];
         });
 
@@ -307,7 +325,7 @@ export async function suggestStrummingPatterns(song: FormattedSong): Promise<{[s
                 normalizedPatterns[section.type] = basePatterns[section.type];
              }
         });
-
+        
         return normalizedPatterns;
 
     } catch (e) {
